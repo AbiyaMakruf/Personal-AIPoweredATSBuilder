@@ -59,7 +59,7 @@ export const INITIAL_MASTER_PROFILE: MasterCareerProfile = {
     location: "Jakarta, Indonesia",
     linkedin: "linkedin.com/in/abiyamakruf",
     github: "github.com/abiyamf",
-    portfolio: "abiyamakruf.dev",
+    portfolio: "abiyamf.my.id",
     summary:
       "Results-driven Software Engineer & AI Practitioner with 4+ years of experience building scalable distributed web platforms, LLM-powered automation pipelines, and data-intensive products. Proven track record of reducing cloud latency by 42% and improving engineering throughput across cross-functional teams.",
   },
@@ -241,7 +241,7 @@ export const INITIAL_MASTER_PROFILE: MasterCareerProfile = {
       issuer: "Ministry of Communication & Digital Affairs",
       date: "Aug 2024",
       description:
-        "Selected 1st out of 180+ competing teams for building an real-time SME financial literacy assistant.",
+        "Selected 1st out of 180+ competing teams for building a real-time SME financial literacy assistant.",
     },
   ],
   volunteer: [
@@ -286,114 +286,192 @@ export function masterToResumeDocument(
   };
 }
 
-let seedPromise: Promise<void> | null = null;
-
-export async function ensureDatabaseSeeded(): Promise<void> {
-  if (!seedPromise) {
-    seedPromise = (async () => {
-      try {
-        await prisma.masterProfile.upsert({
-          where: { id: "default" },
-          update: {},
-          create: {
-            id: "default",
-            personalInfo: JSON.stringify(INITIAL_MASTER_PROFILE.personalInfo),
-            experiences: JSON.stringify(INITIAL_MASTER_PROFILE.experiences),
-            education: JSON.stringify(INITIAL_MASTER_PROFILE.education),
-            certifications: JSON.stringify(
-              INITIAL_MASTER_PROFILE.certifications
-            ),
-            projects: JSON.stringify(INITIAL_MASTER_PROFILE.projects),
-            skills: JSON.stringify(INITIAL_MASTER_PROFILE.skills),
-            publications: JSON.stringify(INITIAL_MASTER_PROFILE.publications),
-            awards: JSON.stringify(INITIAL_MASTER_PROFILE.awards),
-            volunteer: JSON.stringify(INITIAL_MASTER_PROFILE.volunteer),
-          },
-        });
-
-        const existingResumes = await prisma.tailoredResume.count();
-        if (existingResumes === 0) {
-          const initialDoc = masterToResumeDocument(INITIAL_MASTER_PROFILE);
-          const initialAts: AtsAnalysisResult = {
-            overallScore: 91,
-            keywordMatchScore: 90,
-            impactMetricsScore: 94,
-            atsFormattingScore: 98,
-            extractedTargetRole: "Senior Full-Stack & AI Engineer",
-            matchedKeywords: [
-              "TypeScript",
-              "Next.js",
-              "React",
-              "Node.js",
-              "Google Gemini API",
-              "PostgreSQL",
-              "Docker",
-              "CI/CD",
-              "Microservices",
-            ],
-            missingCriticalKeywords: ["Kubernetes", "GraphQL"],
-            recommendedTechStack: [
-              "TypeScript",
-              "Next.js",
-              "PostgreSQL",
-              "Docker",
-            ],
-            weakBullets: [],
-            redFlags: [],
-            actionableTips: [
-              "Strong quantified metrics detected across work experience bullet points (68%, 135ms, $4.2M).",
-              "Consider adding Kubernetes or GraphQL to your Skills section if you have hands-on familiarity required by enterprise JDs.",
-            ],
-            analyzedAt: new Date().toISOString(),
-          };
-
-          const seededResume = await prisma.tailoredResume.create({
-            data: {
-              title: "Senior Full-Stack & AI Engineer — Master Baseline",
-              collection: "Full-Stack & AI",
-              targetRole: "Senior Full-Stack & AI Engineer",
-              targetCompany: "Global Tech Co.",
-              jobUrl: "https://linkedin.com/jobs",
-              jobDescription:
-                "Looking for a Senior Full-Stack & AI Engineer experienced in TypeScript, Next.js, React, Node.js, PostgreSQL, Docker, and LLM / Google Gemini API integrations. Must demonstrate measurable impact in latency reduction and scalable system design.",
-              templateId: "harvard",
-              fontFamily: "Calibri",
-              fontSize: "medium",
-              pageLimit: 1,
-              cvData: JSON.stringify(initialDoc),
-              atsAnalysis: JSON.stringify(initialAts),
-              coverLetter: `Dear Hiring Manager at Global Tech Co.,\n\nI am writing to express my strong interest in the Senior Full-Stack & AI Engineer position. Over the past 4+ years building distributed web applications and LLM-powered workflows at Nusantara Cloud Technologies and Garuda FinTech Digital, I have consistently delivered measurable engineering outcomes—including architecting a Google Gemini document pipeline that reduced manual effort by 68% and optimizing PostgreSQL/Redis layers to cut P95 latency from 480ms to 135ms.\n\nMy deep hands-on expertise in TypeScript, Next.js, Node.js, Python, and production AI systems aligns directly with your engineering roadmap. I would welcome the opportunity to discuss how my background in scalable system architecture can contribute to your team's goals.\n\nSincerely,\nAbiya Makruf`,
-            },
-          });
-
-          await prisma.jobApplication.create({
-            data: {
-              companyName: "Global Tech Co.",
-              roleTitle: "Senior Full-Stack & AI Engineer",
-              jobUrl: "https://linkedin.com/jobs",
-              location: "Jakarta / Remote",
-              status: "INTERVIEW",
-              appliedDate: new Date().toISOString().slice(0, 10),
-              salaryRange: "IDR 28M - 38M / month",
-              notes:
-                "Submitted tailored Harvard ATS resume. Passed HR screening; technical system design round scheduled.",
-              tailoredResumeId: seededResume.id,
-            },
-          });
-        }
-      } catch (err) {
-        seedPromise = null;
-        throw err;
-      }
-    })();
-  }
-  return seedPromise;
+// User Helpers
+export async function findUserByEmail(email: string) {
+  return await prisma.user.findUnique({
+    where: { email: email.toLowerCase().trim() },
+  });
 }
 
-export async function getMasterProfile(): Promise<MasterCareerProfile> {
-  await ensureDatabaseSeeded();
+export async function findUserById(id: string) {
+  return await prisma.user.findUnique({
+    where: { id },
+  });
+}
+
+export async function createUser(data: {
+  email: string;
+  name: string;
+  passwordHash: string;
+}) {
+  const user = await prisma.user.create({
+    data: {
+      email: data.email.toLowerCase().trim(),
+      name: data.name.trim(),
+      passwordHash: data.passwordHash,
+    },
+  });
+
+  // Automatically initialize Master Profile for new user
+  await initializeUserProfile(user.id, user.name, user.email);
+  return user;
+}
+
+export async function initializeUserProfile(
+  userId: string,
+  userName?: string,
+  userEmail?: string
+) {
+  const profile = {
+    ...INITIAL_MASTER_PROFILE,
+    personalInfo: {
+      ...INITIAL_MASTER_PROFILE.personalInfo,
+      fullName: userName || INITIAL_MASTER_PROFILE.personalInfo.fullName,
+      email: userEmail || INITIAL_MASTER_PROFILE.personalInfo.email,
+    },
+  };
+
+  await prisma.masterProfile.upsert({
+    where: { userId },
+    update: {},
+    create: {
+      userId,
+      personalInfo: JSON.stringify(profile.personalInfo),
+      experiences: JSON.stringify(profile.experiences),
+      education: JSON.stringify(profile.education),
+      certifications: JSON.stringify(profile.certifications),
+      projects: JSON.stringify(profile.projects),
+      skills: JSON.stringify(profile.skills),
+      publications: JSON.stringify(profile.publications),
+      awards: JSON.stringify(profile.awards),
+      volunteer: JSON.stringify(profile.volunteer),
+    },
+  });
+}
+
+export async function ensureUserExists(userId: string): Promise<void> {
+  const existing = await prisma.user.findUnique({ where: { id: userId } });
+  if (!existing) {
+    await prisma.user.create({
+      data: {
+        id: userId,
+        email:
+          userId === "default"
+            ? "demo@abiyamf.my.id"
+            : `${userId}@user.abiyamf.my.id`,
+        name: userId === "default" ? "Abiya Makruf (Demo)" : "User",
+        passwordHash: "managed-session-hash",
+      },
+    });
+  }
+}
+
+export async function ensureDatabaseSeeded(userId = "default"): Promise<void> {
+  await ensureUserExists(userId);
+
+  const existing = await prisma.masterProfile.findUnique({
+    where: { userId },
+  });
+
+  if (!existing) {
+    await prisma.masterProfile.create({
+      data: {
+        userId,
+        personalInfo: JSON.stringify(INITIAL_MASTER_PROFILE.personalInfo),
+        experiences: JSON.stringify(INITIAL_MASTER_PROFILE.experiences),
+        education: JSON.stringify(INITIAL_MASTER_PROFILE.education),
+        certifications: JSON.stringify(INITIAL_MASTER_PROFILE.certifications),
+        projects: JSON.stringify(INITIAL_MASTER_PROFILE.projects),
+        skills: JSON.stringify(INITIAL_MASTER_PROFILE.skills),
+        publications: JSON.stringify(INITIAL_MASTER_PROFILE.publications),
+        awards: JSON.stringify(INITIAL_MASTER_PROFILE.awards),
+        volunteer: JSON.stringify(INITIAL_MASTER_PROFILE.volunteer),
+      },
+    });
+
+    const existingResumes = await prisma.tailoredResume.count({
+      where: { userId },
+    });
+    if (existingResumes === 0) {
+      const initialDoc = masterToResumeDocument(INITIAL_MASTER_PROFILE);
+      const initialAts: AtsAnalysisResult = {
+        overallScore: 91,
+        keywordMatchScore: 90,
+        impactMetricsScore: 94,
+        atsFormattingScore: 98,
+        extractedTargetRole: "Senior Full-Stack & AI Engineer",
+        matchedKeywords: [
+          "TypeScript",
+          "Next.js",
+          "React",
+          "Node.js",
+          "Google Gemini API",
+          "PostgreSQL",
+          "Docker",
+          "CI/CD",
+          "Microservices",
+        ],
+        missingCriticalKeywords: ["Kubernetes", "GraphQL"],
+        recommendedTechStack: [
+          "TypeScript",
+          "Next.js",
+          "PostgreSQL",
+          "Docker",
+        ],
+        weakBullets: [],
+        redFlags: [],
+        actionableTips: [
+          "Strong quantified metrics detected across work experience bullet points (68%, 135ms, $4.2M).",
+          "Consider adding Kubernetes or GraphQL to your Skills section if you have hands-on familiarity required by enterprise JDs.",
+        ],
+        analyzedAt: new Date().toISOString(),
+      };
+
+      const seededResume = await prisma.tailoredResume.create({
+        data: {
+          userId,
+          title: "Senior Full-Stack & AI Engineer — Master Baseline",
+          collection: "Full-Stack & AI",
+          targetRole: "Senior Full-Stack & AI Engineer",
+          targetCompany: "Global Tech Co.",
+          jobUrl: "https://linkedin.com/jobs",
+          jobDescription:
+            "Looking for a Senior Full-Stack & AI Engineer experienced in TypeScript, Next.js, React, Node.js, PostgreSQL, Docker, and LLM / Google Gemini API integrations. Must demonstrate measurable impact in latency reduction and scalable system design.",
+          templateId: "harvard",
+          fontFamily: "Calibri",
+          fontSize: "medium",
+          pageLimit: 1,
+          cvData: JSON.stringify(initialDoc),
+          atsAnalysis: JSON.stringify(initialAts),
+          coverLetter: `Dear Hiring Manager at Global Tech Co.,\n\nI am writing to express my strong interest in the Senior Full-Stack & AI Engineer position. Over the past 4+ years building distributed web applications and LLM-powered workflows at Nusantara Cloud Technologies and Garuda FinTech Digital, I have consistently delivered measurable engineering outcomes—including architecting a Google Gemini document pipeline that reduced manual effort by 68% and optimizing PostgreSQL/Redis layers to cut P95 latency from 480ms to 135ms.\n\nMy deep hands-on expertise in TypeScript, Next.js, Node.js, Python, and production AI systems aligns directly with your engineering roadmap. I would welcome the opportunity to discuss how my background in scalable system architecture can contribute to your team's goals.\n\nSincerely,\nAbiya Makruf`,
+        },
+      });
+
+      await prisma.jobApplication.create({
+        data: {
+          userId,
+          companyName: "Global Tech Co.",
+          roleTitle: "Senior Full-Stack & AI Engineer",
+          jobUrl: "https://linkedin.com/jobs",
+          location: "Jakarta / Remote",
+          status: "INTERVIEW",
+          appliedDate: new Date().toISOString().slice(0, 10),
+          salaryRange: "IDR 28M - 38M / month",
+          notes:
+            "Submitted tailored Harvard ATS resume. Passed HR screening; technical system design round scheduled.",
+          tailoredResumeId: seededResume.id,
+        },
+      });
+    }
+  }
+}
+
+export async function getMasterProfile(
+  userId = "default"
+): Promise<MasterCareerProfile> {
+  await ensureDatabaseSeeded(userId);
   const row = await prisma.masterProfile.findUniqueOrThrow({
-    where: { id: "default" },
+    where: { userId },
   });
 
   return {
@@ -424,12 +502,13 @@ export async function getMasterProfile(): Promise<MasterCareerProfile> {
 }
 
 export async function saveMasterProfile(
-  profile: Omit<MasterCareerProfile, "id" | "updatedAt">
+  profile: Omit<MasterCareerProfile, "id" | "updatedAt">,
+  userId = "default"
 ): Promise<MasterCareerProfile> {
   const updated = await prisma.masterProfile.upsert({
-    where: { id: "default" },
+    where: { userId },
     create: {
-      id: "default",
+      userId,
       personalInfo: JSON.stringify(profile.personalInfo),
       experiences: JSON.stringify(profile.experiences),
       education: JSON.stringify(profile.education),
@@ -471,9 +550,12 @@ export async function saveMasterProfile(
   };
 }
 
-export async function listTailoredResumes(): Promise<TailoredResumeRecord[]> {
-  await getMasterProfile(); // Ensure DB is seeded
+export async function listTailoredResumes(
+  userId = "default"
+): Promise<TailoredResumeRecord[]> {
+  await getMasterProfile(userId);
   const rows = await prisma.tailoredResume.findMany({
+    where: { userId },
     orderBy: { updatedAt: "desc" },
   });
 
@@ -512,9 +594,12 @@ export async function listTailoredResumes(): Promise<TailoredResumeRecord[]> {
 }
 
 export async function getTailoredResumeById(
-  id: string
+  id: string,
+  userId?: string
 ): Promise<TailoredResumeRecord | null> {
-  const r = await prisma.tailoredResume.findUnique({ where: { id } });
+  const r = await prisma.tailoredResume.findFirst({
+    where: userId ? { id, userId } : { id },
+  });
   if (!r) return null;
   const defaultDoc = masterToResumeDocument(INITIAL_MASTER_PROFILE);
   const defaultAts: AtsAnalysisResult = {
@@ -550,10 +635,12 @@ export async function getTailoredResumeById(
 }
 
 export async function createTailoredResume(
-  input: Omit<TailoredResumeRecord, "id" | "createdAt" | "updatedAt">
+  input: Omit<TailoredResumeRecord, "id" | "createdAt" | "updatedAt">,
+  userId = "default"
 ): Promise<TailoredResumeRecord> {
   const created = await prisma.tailoredResume.create({
     data: {
+      userId,
       title: input.title,
       collection: input.collection || "General",
       targetRole: input.targetRole || "",
@@ -569,14 +656,17 @@ export async function createTailoredResume(
       coverLetter: input.coverLetter || "",
     },
   });
-  return (await getTailoredResumeById(created.id))!;
+  return (await getTailoredResumeById(created.id, userId))!;
 }
 
 export async function updateTailoredResume(
   id: string,
-  input: Partial<Omit<TailoredResumeRecord, "id" | "createdAt" | "updatedAt">>
+  input: Partial<Omit<TailoredResumeRecord, "id" | "createdAt" | "updatedAt">>,
+  userId?: string
 ): Promise<TailoredResumeRecord | null> {
-  const existing = await prisma.tailoredResume.findUnique({ where: { id } });
+  const existing = await prisma.tailoredResume.findFirst({
+    where: userId ? { id, userId } : { id },
+  });
   if (!existing) return null;
 
   await prisma.tailoredResume.update({
@@ -600,17 +690,29 @@ export async function updateTailoredResume(
     },
   });
 
-  return getTailoredResumeById(id);
+  return getTailoredResumeById(id, userId);
 }
 
-export async function deleteTailoredResume(id: string): Promise<boolean> {
+export async function deleteTailoredResume(
+  id: string,
+  userId?: string
+): Promise<boolean> {
+  if (userId) {
+    const existing = await prisma.tailoredResume.findFirst({
+      where: { id, userId },
+    });
+    if (!existing) return false;
+  }
   await prisma.tailoredResume.delete({ where: { id } });
   return true;
 }
 
-export async function listJobApplications(): Promise<JobApplicationRecord[]> {
-  await getMasterProfile(); // Ensure seeded
+export async function listJobApplications(
+  userId = "default"
+): Promise<JobApplicationRecord[]> {
+  await getMasterProfile(userId);
   const rows = await prisma.jobApplication.findMany({
+    where: { userId },
     include: { tailoredResume: true },
     orderBy: { updatedAt: "desc" },
   });
@@ -636,10 +738,12 @@ export async function createJobApplication(
   input: Omit<
     JobApplicationRecord,
     "id" | "createdAt" | "updatedAt" | "tailoredResumeTitle"
-  >
+  >,
+  userId = "default"
 ): Promise<JobApplicationRecord> {
   const created = await prisma.jobApplication.create({
     data: {
+      userId,
       companyName: input.companyName,
       roleTitle: input.roleTitle,
       jobUrl: input.jobUrl || "",
@@ -677,9 +781,12 @@ export async function updateJobApplication(
       JobApplicationRecord,
       "id" | "createdAt" | "updatedAt" | "tailoredResumeTitle"
     >
-  >
+  >,
+  userId?: string
 ): Promise<JobApplicationRecord | null> {
-  const existing = await prisma.jobApplication.findUnique({ where: { id } });
+  const existing = await prisma.jobApplication.findFirst({
+    where: userId ? { id, userId } : { id },
+  });
   if (!existing) return null;
 
   const updated = await prisma.jobApplication.update({
@@ -718,35 +825,54 @@ export async function updateJobApplication(
   };
 }
 
-export async function deleteJobApplication(id: string): Promise<boolean> {
+export async function deleteJobApplication(
+  id: string,
+  userId?: string
+): Promise<boolean> {
+  if (userId) {
+    const existing = await prisma.jobApplication.findFirst({
+      where: { id, userId },
+    });
+    if (!existing) return false;
+  }
   await prisma.jobApplication.delete({ where: { id } });
   return true;
 }
 
-export async function getStoredApiKey(): Promise<string> {
+export async function getStoredApiKey(userId = "default"): Promise<string> {
   if (process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim() !== "") {
     return process.env.GEMINI_API_KEY.trim();
   }
-  await ensureDatabaseSeeded();
-  const row = await prisma.appSetting.findUnique({
-    where: { key: "GEMINI_API_KEY" },
+  await ensureDatabaseSeeded(userId);
+  const row = await prisma.appSetting.findFirst({
+    where: { userId, key: "GEMINI_API_KEY" },
   });
   return row?.value?.trim() || "";
 }
 
-export async function setStoredApiKey(apiKey: string): Promise<void> {
-  await ensureDatabaseSeeded();
+export async function setStoredApiKey(
+  apiKey: string,
+  userId = "default"
+): Promise<void> {
+  await ensureDatabaseSeeded(userId);
   await prisma.appSetting.upsert({
-    where: { key: "GEMINI_API_KEY" },
-    create: { key: "GEMINI_API_KEY", value: apiKey.trim() },
+    where: {
+      userId_key: {
+        userId,
+        key: "GEMINI_API_KEY",
+      },
+    },
+    create: { userId, key: "GEMINI_API_KEY", value: apiKey.trim() },
     update: { value: apiKey.trim() },
   });
 }
 
-export async function exportFullBackup(): Promise<BackupPayload> {
-  const masterProfile = await getMasterProfile();
-  const tailoredResumes = await listTailoredResumes();
-  const applications = await listJobApplications();
+export async function exportFullBackup(
+  userId = "default"
+): Promise<BackupPayload> {
+  const masterProfile = await getMasterProfile(userId);
+  const tailoredResumes = await listTailoredResumes(userId);
+  const applications = await listJobApplications(userId);
   return {
     version: "1.0.0",
     exportedAt: new Date().toISOString(),
@@ -756,16 +882,20 @@ export async function exportFullBackup(): Promise<BackupPayload> {
   };
 }
 
-export async function importFullBackup(payload: BackupPayload): Promise<void> {
+export async function importFullBackup(
+  payload: BackupPayload,
+  userId = "default"
+): Promise<void> {
   if (payload.masterProfile) {
-    await saveMasterProfile(payload.masterProfile);
+    await saveMasterProfile(payload.masterProfile, userId);
   }
   if (Array.isArray(payload.tailoredResumes)) {
-    await prisma.jobApplication.deleteMany({});
-    await prisma.tailoredResume.deleteMany({});
+    await prisma.jobApplication.deleteMany({ where: { userId } });
+    await prisma.tailoredResume.deleteMany({ where: { userId } });
     for (const r of payload.tailoredResumes) {
       await prisma.tailoredResume.create({
         data: {
+          userId,
           id: r.id,
           title: r.title,
           collection: r.collection || "General",
@@ -788,6 +918,7 @@ export async function importFullBackup(payload: BackupPayload): Promise<void> {
     for (const app of payload.applications) {
       await prisma.jobApplication.create({
         data: {
+          userId,
           id: app.id,
           companyName: app.companyName,
           roleTitle: app.roleTitle,

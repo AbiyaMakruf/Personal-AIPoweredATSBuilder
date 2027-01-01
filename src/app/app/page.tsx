@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Sparkles,
   Database,
@@ -13,6 +14,9 @@ import {
   Loader2,
   ShieldCheck,
   ArrowLeft,
+  User,
+  LogOut,
+  LogIn,
 } from "lucide-react";
 import {
   BackupPayload,
@@ -47,8 +51,17 @@ function decodeKey(encoded: string): string {
 }
 
 export default function AppWorkspacePage() {
+  const router = useRouter();
+  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "abiyamf.my.id";
+
   const [activeTab, setActiveTab] = useState<MainWorkspaceTab>("studio");
   const [isLoading, setIsLoading] = useState(true);
+
+  const [currentUser, setCurrentUser] = useState<{
+    id: string;
+    email: string;
+    name: string;
+  } | null>(null);
 
   const [masterProfile, setMasterProfile] =
     useState<MasterCareerProfile | null>(null);
@@ -70,6 +83,7 @@ export default function AppWorkspacePage() {
       const res = await fetch("/api/state");
       const data = await res.json();
       if (res.ok) {
+        setCurrentUser(data.user || null);
         setMasterProfile(data.masterProfile);
         setTailoredResumes(data.tailoredResumes || []);
         setApplications(data.applications || []);
@@ -88,6 +102,12 @@ export default function AppWorkspacePage() {
     }
     loadAppState();
   }, []);
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setCurrentUser(null);
+    router.push("/login");
+  };
 
   const handleSaveMasterProfile = async (updated: MasterCareerProfile) => {
     const res = await fetch("/api/state", {
@@ -280,22 +300,23 @@ export default function AppWorkspacePage() {
       {/* Top Navbar */}
       <header className="no-print sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 lg:px-8 py-3 shadow-2xs">
         <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-4">
-          {/* Brand */}
+          {/* Brand & Universal Portal Link */}
           <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="text-slate-400 hover:text-slate-700 transition mr-1"
-              title="Return to Home"
+            <a
+              href={`https://${rootDomain}`}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-900 transition flex items-center gap-1 border-r border-slate-200 pr-3 py-1"
+              title="Kembali ke Portal abiyamf.my.id"
             >
-              <ArrowLeft className="w-4 h-4" />
-            </Link>
-            <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-xs">
-              <Sparkles className="w-5 h-5 text-white" />
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>← {rootDomain}</span>
+            </a>
+            <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shadow-xs">
+              <Sparkles className="w-4 h-4 text-white" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <Link href="/" className="hover:opacity-85 transition">
-                  <h1 className="text-base font-extrabold tracking-tight text-slate-900">
+                  <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">
                     ATS Resume Studio
                   </h1>
                 </Link>
@@ -303,10 +324,6 @@ export default function AppWorkspacePage() {
                   Gemini AI
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 hidden sm:block">
-                Master Career Repository • ID→EN Translation • JD Matcher &
-                Vector PDF
-              </p>
             </div>
           </div>
 
@@ -315,7 +332,7 @@ export default function AppWorkspacePage() {
             <button
               type="button"
               onClick={() => setActiveTab("studio")}
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer min-h-[36px] ${
                 activeTab === "studio"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -331,7 +348,7 @@ export default function AppWorkspacePage() {
             <button
               type="button"
               onClick={() => setActiveTab("master")}
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer min-h-[36px] ${
                 activeTab === "master"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -344,7 +361,7 @@ export default function AppWorkspacePage() {
             <button
               type="button"
               onClick={() => setActiveTab("tracker")}
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer min-h-[36px] ${
                 activeTab === "tracker"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -358,12 +375,12 @@ export default function AppWorkspacePage() {
             </button>
           </nav>
 
-          {/* Right Utilities */}
+          {/* Right Utilities & Auth Profile */}
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setIsImportModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-xs transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-xs transition cursor-pointer min-h-[36px]"
             >
               <Upload className="w-3.5 h-3.5 text-indigo-600" />
               <span className="hidden sm:inline">Import Legacy CV</span>
@@ -372,7 +389,7 @@ export default function AppWorkspacePage() {
             <button
               type="button"
               onClick={() => setIsSettingsOpen(true)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer min-h-[36px] ${
                 isKeyConfigured
                   ? "bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100"
                   : "bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100"
@@ -381,16 +398,46 @@ export default function AppWorkspacePage() {
               {isKeyConfigured ? (
                 <>
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Gemini Key Ready</span>
+                  <span className="hidden md:inline">Gemini Key Ready</span>
                 </>
               ) : (
                 <>
                   <KeyRound className="w-3.5 h-3.5 text-amber-600" />
-                  <span>Set Gemini API Key</span>
+                  <span className="hidden md:inline">Set API Key</span>
                 </>
               )}
               <Settings className="w-3.5 h-3.5 ml-0.5 opacity-75" />
             </button>
+
+            {/* Auth User Info / Login Button */}
+            {currentUser ? (
+              <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
+                <div className="hidden lg:block text-right">
+                  <div className="text-xs font-semibold text-slate-800 leading-tight">
+                    {currentUser.name}
+                  </div>
+                  <div className="text-[10px] text-slate-400 leading-tight truncate max-w-[120px]">
+                    {currentUser.email}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  title="Keluar (Logout)"
+                  className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-xs transition min-h-[36px]"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Masuk</span>
+              </Link>
+            )}
           </div>
         </div>
       </header>

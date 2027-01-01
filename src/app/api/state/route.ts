@@ -9,17 +9,22 @@ import {
   saveMasterProfile,
   setStoredApiKey,
 } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
 
 export async function GET() {
   try {
-    const masterProfile = await getMasterProfile();
+    const user = await getCurrentUser();
+    const userId = user?.id || "default";
+
+    const masterProfile = await getMasterProfile(userId);
     const [tailoredResumes, applications, storedKey] = await Promise.all([
-      listTailoredResumes(),
-      listJobApplications(),
-      getStoredApiKey(),
+      listTailoredResumes(userId),
+      listJobApplications(userId),
+      getStoredApiKey(userId),
     ]);
 
     return NextResponse.json({
+      user,
       masterProfile,
       tailoredResumes,
       applications,
@@ -40,16 +45,18 @@ export async function GET() {
 
 export async function PUT(req: NextRequest) {
   try {
+    const user = await getCurrentUser();
+    const userId = user?.id || "default";
     const body = await req.json();
 
     if (body.type === "masterProfile") {
-      const updated = await saveMasterProfile(body.masterProfile);
+      const updated = await saveMasterProfile(body.masterProfile, userId);
       return NextResponse.json({ masterProfile: updated });
     }
 
     if (body.type === "apiKey") {
-      await setStoredApiKey(body.apiKey || "");
-      const storedKey = await getStoredApiKey();
+      await setStoredApiKey(body.apiKey || "", userId);
+      const storedKey = await getStoredApiKey(userId);
       return NextResponse.json({
         hasServerApiKey: Boolean(storedKey && storedKey.length > 5),
         maskedServerApiKey:
@@ -60,11 +67,11 @@ export async function PUT(req: NextRequest) {
     }
 
     if (body.type === "importBackup") {
-      await importFullBackup(body.payload);
+      await importFullBackup(body.payload, userId);
       const [masterProfile, tailoredResumes, applications] = await Promise.all([
-        getMasterProfile(),
-        listTailoredResumes(),
-        listJobApplications(),
+        getMasterProfile(userId),
+        listTailoredResumes(userId),
+        listJobApplications(userId),
       ]);
       return NextResponse.json({
         masterProfile,
@@ -74,7 +81,7 @@ export async function PUT(req: NextRequest) {
     }
 
     if (body.type === "exportBackup") {
-      const backup = await exportFullBackup();
+      const backup = await exportFullBackup(userId);
       return NextResponse.json(backup);
     }
 

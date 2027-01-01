@@ -21,7 +21,7 @@ Dokumen ini merupakan panduan arsitektur sistem, konvensi kode, spesifikasi modu
    - AI hanya bertugas memilih, menata, menerjemahkan (Bahasa Indonesia ➔ Inggris), dan mengoptimalkan formula XYZ dari pengalaman nyata di Master Profile.
    - Dilarang mengarang perusahaan fiktif, gelar palsu, atau kredensial yang tidak ada di profil master.
 4. **Resiliensi & Model Fallback**:
-   - Memprioritaskan model Gemini generasi terbaru: `gemini-3.8-flash` dan `gemini-flash-latest`.
+   - Memprioritaskan model standar resmi Google: **`gemini-3.1-flash-lite`** (ultra-ringan, latensi sub-detik, hemat token) sesuai Master AGENTS.md Bagian 7.
    - Tetap menyediakan fallback heuristik deterministik jika pengguna belum memasukkan API Key.
 
 ---
@@ -76,16 +76,17 @@ Semua interaksi AI dikelola melalui satu endpoint terpusat di `src/app/api/ai/ro
 
 | `action` | Fungsi | Model Rekomendasi | Output |
 | :--- | :--- | :--- | :--- |
-| `polish` | Mengubah teks ke formula XYZ / terjemahan ID ➔ EN profesional | `gemini-3.8-flash` | `{ improvedText, alternatives, explanation }` |
+| `polish` | Mengubah teks ke formula XYZ / terjemahan ID ➔ EN profesional | `gemini-3.1-flash-lite` | `{ improvedText, alternatives, explanation }` |
 | `fetch-jd` | Mengambil dan membersihkan teks mentah dari URL lowongan kerja publik | Native fetch | `{ jobDescription }` |
-| `tailor` | Menyelaraskan Master Profile dengan JD target, memilih proyek/skill relevan | `gemini-3.8-flash` | `{ resume }` (Tailored CV instance) |
-| `ats-score` | Menghitung kecocokan kata kunci, metrik angka, dan format ATS | `gemini-3.8-flash` | `{ atsAnalysis }` (Skor 0-100, gap keywords, weak bullets) |
-| `cover-letter`| Membuat draf surat lamaran kerja terpersonalisasi | `gemini-3.8-flash` | `{ coverLetter }` |
-| `trim-pages` | Memangkas bullet point panjang agar pas tepat di 2 halaman | `gemini-3.8-flash` | `{ condensedCvData, summaryOfChanges }` |
-| `interview-questions` | Membuat 5 pertanyaan wawancara (Teknis & Behavioral STAR) | `gemini-3.8-flash` | `{ questions: [...] }` |
-| `evaluate-answer` | Mengevaluasi jawaban kandidat berdasarkan metode STAR | `gemini-3.8-flash` | `{ score, starFeedback, idealAnswer, strengths, weaknesses }` |
-| `analyze-tone` | Menganalisis nada bahasa, skor percaya diri, dan deteksi kata klise | `gemini-3.8-flash` | `{ sentiment, confidenceScore, cliches, toneRecommendations }` |
-| `restyle-tone` | Menulis ulang summary & bullet points ke tone target (Executive / Technical / Product) | `gemini-3.8-flash` | `{ restyledCvData }` |
+| `tailor` | Menyelaraskan Master Profile dengan JD target, memilih proyek/skill relevan | `gemini-3.1-flash-lite` | `{ resume }` (Tailored CV instance) |
+| `ats-score` | Menghitung kecocokan kata kunci, metrik angka, dan format ATS | `gemini-3.1-flash-lite` | `{ atsAnalysis }` (Skor 0-100, gap keywords, weak bullets) |
+| `cover-letter`| Membuat draf surat lamaran kerja terpersonalisasi | `gemini-3.1-flash-lite` | `{ coverLetter }` |
+| `trim-pages` | Memangkas bullet point panjang agar pas tepat di 2 halaman | `gemini-3.1-flash-lite` | `{ condensedCvData, summaryOfChanges }` |
+| `interview-questions` | Membuat 5 pertanyaan wawancara (Teknis & Behavioral STAR) | `gemini-3.1-flash-lite` | `{ questions: [...] }` |
+| `evaluate-answer` | Mengevaluasi jawaban kandidat berdasarkan metode STAR | `gemini-3.1-flash-lite` | `{ score, starFeedback, idealAnswer, strengths, weaknesses }` |
+| `analyze-tone` | Menganalisis nada bahasa, skor percaya diri, dan deteksi kata klise | `gemini-3.1-flash-lite` | `{ sentiment, confidenceScore, cliches, toneRecommendations }` |
+| `restyle-tone` | Menulis ulang summary & bullet points ke tone target (Executive / Technical / Product) | `gemini-3.1-flash-lite` | `{ restyledCvData }` |
+| `test-key` | Menguji validitas Gemini API Key (ping handshake ringan, timeout guard 6-10s) | `gemini-3.1-flash-lite` | `{ success, keyValid, latencyMs, modelUsed, message }` |
 
 ---
 

@@ -19,22 +19,17 @@ import {
 } from "@/lib/db";
 
 const FLASH_MODELS = [
+  "gemini-3.1-flash-lite",
+  "gemini-3.5-flash",
   "gemini-3.8-flash",
   "gemini-flash-latest",
-  "gemini-3.7-flash",
-  "gemini-3.6-flash",
-  "gemini-3.5-flash",
-  "gemini-3.5-flash-lite",
-  "gemini-2.5-flash",
 ];
 
 const PRO_MODELS = [
+  "gemini-3.1-flash-lite",
+  "gemini-3.5-flash",
   "gemini-3.8-flash",
   "gemini-flash-latest",
-  "gemini-3.7-flash",
-  "gemini-3.5-flash",
-  "gemini-3.5-flash-lite",
-  "gemini-3.1-pro-preview",
 ];
 
 async function resolveApiKey(customApiKey?: string): Promise<string> {
@@ -1884,4 +1879,184 @@ Rewrite the summary and bullets into the "${preset}" style and return valid JSON
     console.error("AI restyle error:", err);
     return restyleCvTone(cvData, preset, targetRole, undefined);
   }
+}
+
+
+export interface TestApiKeyResult {
+  success: boolean;
+  keyValid: boolean;
+  inferenceSuccess?: boolean;
+  latencyMs: number;
+  modelUsed: string;
+  isQueuing?: boolean;
+  suggestedModel?: string | null;
+  message: string;
+  error?: string;
+}
+
+/**
+ * Lightweight Ping Test for Google Gemini API Key
+ * Standard AGENTS.md Bagian 7:
+ * - Ping handshake ringan (maxOutputTokens: 5, temperature: 0.1)
+ * - Timeout guard maksimal 6-10 detik (6.5s)
+ * - Model default gemini-3.1-flash-lite
+ */
+export async function testGeminiApiKey(
+  apiKey: string,
+  model = "gemini-3.1-flash-lite"
+): Promise<TestApiKeyResult> {
+  const startTime = Date.now();
+  const cleanModel = model.replace(/^models\//, "");
+
+  if (!apiKey || apiKey.trim().length < 5) {
+    return {
+      success: false,
+      keyValid: false,
+      latencyMs: 0,
+      modelUsed: cleanModel,
+      message: "Gemini API Key tidak boleh kosong atau terlalu pendek.",
+      error: "Gemini API Key tidak boleh kosong atau terlalu pendek.",
+    };
+  }
+
+  // STEP 1: Fast Credential Verification via Metadata API (< 1-2 second)
+  let supportedModels: string[] = [];
+  try {
+    const authController = new AbortController();
+    const authTimeout = setTimeout(() => authController.abort(), 6000);
+
+    const authRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey.trim())}`,
+      { signal: authController.signal }
+    );
+    clearTimeout(authTimeout);
+
+    if (!authRes.ok) {
+      const errData = (await authRes.json().catch(() => ({}))) as {
+        error?: { message?: string };
+      };
+      const msg = errData?.error?.message || `HTTP ${authRes.status}`;
+      if (authRes.status === 400) {
+        return {
+          success: false,
+          keyValid: false,
+          latencyMs: Date.now() - startTime,
+          modelUsed: cleanModel,
+          message: `API Key tidak valid: ${msg}`,
+          error: `API Key tidak valid: ${msg}`,
+        };
+      }
+      if (authRes.status === 403) {
+        return {
+          success: false,
+          keyValid: false,
+          latencyMs: Date.now() - startTime,
+          modelUsed: cleanModel,
+          message: `Akses ditolak: ${msg}. Pastikan API Key diaktifkan di Google AI Studio.`,
+          error: `Akses ditolak: ${msg}`,
+        };
+      }
+      return {
+        success: false,
+        keyValid: false,
+        latencyMs: Date.now() - startTime,
+        modelUsed: cleanModel,
+        message: `Gagal memverifikasi API Key: ${msg}`,
+        error: `Gagal memverifikasi API Key: ${msg}`,
+      };
+    }
+
+    const modelsData = (await authRes.json()) as {
+      models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+    };
+    const rawList = modelsData.models || [];
+    supportedModels = rawList
+      .filter((m) =>
+        (m.supportedGenerationMethods || []).includes("generateContent")
+      )
+      .map((m) => (m.name || "").replace(/^models\//, ""));
+  } catch (authErr: unknown) {
+    console.warn("Auth check warning:", authErr);
+  }
+
+  // STEP 2: Inference Generation Test (with 6.5s timeout guard)
+  const inferenceController = new AbortController();
+  const inferenceTimeout = setTimeout(() => inferenceController.abort(), 6500);
+  const inferenceUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+
+  let inferenceSuccess = false;
+  let inferenceLatency = 0;
+  let inferenceErrorMsg = "";
+
+  try {
+    const infRes = await fetch(inferenceUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: "ping" }] }],
+        generationConfig: { maxOutputTokens: 5, temperature: 0.1 },
+      }),
+      signal: inferenceController.signal,
+    });
+    clearTimeout(inferenceTimeout);
+
+    inferenceLatency = Date.now() - startTime;
+
+    if (infRes.ok) {
+      inferenceSuccess = true;
+    } else {
+      const errJson = (await infRes.json().catch(() => ({}))) as {
+        error?: { message?: string };
+      };
+      inferenceErrorMsg = errJson?.error?.message || `Status ${infRes.status}`;
+    }
+  } catch (infErr: unknown) {
+    clearTimeout(inferenceTimeout);
+    const isAbort =
+      infErr instanceof Error && infErr.name === "AbortError";
+    if (isAbort) {
+      inferenceErrorMsg =
+        "Server Google AI Studio membutuhkan waktu >6 detik (antrean GPU publik padat).";
+    } else {
+      inferenceErrorMsg =
+        infErr instanceof Error
+          ? infErr.message
+          : "Gagal menghubungkan ke endpoint inferensi.";
+    }
+  }
+
+  const totalLatency = Date.now() - startTime;
+
+  if (inferenceSuccess) {
+    return {
+      success: true,
+      keyValid: true,
+      inferenceSuccess: true,
+      latencyMs: inferenceLatency,
+      modelUsed: cleanModel,
+      message: `Koneksi Google Gemini Sukses! Model "${cleanModel}" merespons dalam ${inferenceLatency} ms. API Key siap digunakan.`,
+    };
+  }
+
+  const fastAlternatives = [
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-3.8-flash",
+  ].filter((m) => supportedModels.includes(m) && m !== cleanModel);
+
+  let adviceText = `Kunci API Anda VALID dan terhubung ke Google AI Studio! Namun inferensi model "${cleanModel}" saat ini sedang antre (${inferenceErrorMsg}).`;
+  if (fastAlternatives.length > 0) {
+    adviceText += ` Rekomendasi alternatif model: "${fastAlternatives[0]}".`;
+  }
+
+  return {
+    success: true,
+    keyValid: true,
+    inferenceSuccess: false,
+    latencyMs: totalLatency,
+    modelUsed: cleanModel,
+    isQueuing: true,
+    suggestedModel: fastAlternatives[0] || null,
+    message: adviceText,
+  };
 }

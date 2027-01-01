@@ -1,6 +1,19 @@
 # Personal AI-Powered ATS Resume Builder (`ATS Resume Studio`)
 
-Aplikasi web *full-stack* dan *self-hosted* modern untuk mengelola **Master Career Profile** (*Single Source of Truth*), menghasilkan **CV ramah ATS (Applicant Tracking System)** yang disesuaikan secara instan dengan Job Description menggunakan **Google Gemini API**, melakukan **simulasi latihan wawancara AI**, menganalisis **nada bahasa/sentimen**, serta mengekspor **PDF vektor A4 single-column** yang 100% *parseable*.
+[![Live Demo](https://img.shields.io/badge/Live-cv.abiyamf.my.id-2563eb?style=for-the-badge)](https://cv.abiyamf.my.id)
+[![Next.js 15](https://img.shields.io/badge/Next.js-15-09090b?style=for-the-badge&logo=next.js)](https://nextjs.org)
+[![Neon Postgres](https://img.shields.io/badge/Neon-Postgres-00e599?style=for-the-badge&logo=postgresql&logoColor=000)](https://neon.tech)
+[![Gemini AI](https://img.shields.io/badge/Gemini-3.1%20Flash--Lite-2563eb?style=for-the-badge)](https://ai.google.dev)
+
+Aplikasi web *full-stack* dan *self-hosted* modern untuk mengelola **Master Career Profile** (*Single Source of Truth*), menghasilkan **CV ramah ATS (Applicant Tracking System)** yang disesuaikan secara instan dengan Job Description menggunakan **Google Gemini API (`gemini-3.1-flash-lite` BYOK)**, melakukan **simulasi latihan wawancara AI**, menganalisis **nada bahasa/sentimen**, serta mengekspor **PDF vektor A4 single-column** yang 100% *parseable*.
+
+> **AI / Coding Agents:** Baca [`AGENTS.md`](./AGENTS.md) (dan [`AGENT.md`](./AGENT.md)) terlebih dahulu untuk arsitektur, skema multi-tenant Neon Postgres, dan konvensi proyek.
+
+---
+
+## 📸 Preview
+
+![ATS Resume Studio Screenshot](./docs/screenshot.png)
 
 ---
 
@@ -74,10 +87,11 @@ Aplikasi web *full-stack* dan *self-hosted* modern untuk mengelola **Master Care
 ## 🛠️ Tech Stack
 
 - **Frontend & Fullstack**: Next.js 15 (App Router, TypeScript, React 19, Tailwind CSS v4, Lucide Icons)
-- **Database & State**: SQLite dengan Prisma ORM (`@prisma/client`)
-- **AI Engine**: Google Gemini API SDK (`@google/genai`) dengan model generasi terbaru `gemini-3.8-flash` & `gemini-flash-latest` (Structured JSON Outputs)
+- **Database & Auth**: **Neon Serverless PostgreSQL** dengan Prisma ORM (`@prisma/client`), multi-user JWT auth (`jose` + Web Crypto PBKDF2)
+- **AI Engine**: Google Gemini API SDK (`@google/genai`) dengan model standar **`gemini-3.1-flash-lite`** (latensi terendah, ultra-ringan, hemat token, BYOK per user)
 - **Document Parsing**: `mammoth` (DOCX) & Gemini Multimodal (`application/pdf`, images)
 - **PDF Engine**: Native Vector A4 Print Engine dengan pagination controller presisi (`break-inside: avoid`)
+- **PWA Ready**: Manifest & set ikon ekosistem lengkap (`192x192`, `512x512`, `apple-touch-icon`, `favicon.ico`)
 
 ---
 
@@ -90,16 +104,21 @@ cd Personal-AIPoweredATSBuilder
 npm install
 ```
 
-### 2. Inisialisasi Database SQLite
+### 2. Konfigurasi Environment Variable (Neon Postgres)
 Salin file `.env.example` menjadi `.env`:
 ```env
-DATABASE_URL="file:./dev.db"
+POSTGRES_PRISMA_URL="postgresql://user:password@host-pooler/dbname?sslmode=require"
+DATABASE_URL_UNPOOLED="postgresql://user:password@host/dbname?sslmode=require"
+DATABASE_URL="postgresql://user:password@host-pooler/dbname?sslmode=require"
+AUTH_SECRET="your-random-secret"
 GEMINI_API_KEY="AIzaSyYourGeminiApiKeyHere"
+NEXT_PUBLIC_ROOT_DOMAIN="abiyamf.my.id"
 ```
 > **Tips**: Anda juga dapat memasukkan atau mengganti `GEMINI_API_KEY` langsung melalui tombol **Set Gemini API Key** di pojok kanan atas aplikasi web.
 
-Inisialisasi tabel database SQLite:
+Generate Prisma Client dan sinkronkan schema ke Neon Postgres:
 ```bash
+npx prisma generate
 npx prisma db push
 ```
 

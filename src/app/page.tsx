@@ -20,31 +20,42 @@ import {
 } from "lucide-react";
 
 export default function LandingPage() {
+  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "abiyamf.my.id";
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col selection:bg-indigo-600 selection:text-white">
       {/* Top Navigation */}
-      <header className="sticky top-0 z-40 bg-white/85 backdrop-blur-md border-b border-slate-200 px-4 sm:px-8 py-3.5">
+      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 sm:px-8 py-3.5">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
-          {/* Brand */}
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shadow-xs transition group-hover:scale-105">
-              <Sparkles className="w-4 h-4 text-white" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-base font-extrabold tracking-tight text-slate-900">
-                  ATS Resume Studio
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-indigo-50 text-indigo-700 border border-indigo-200">
-                  Gemini AI
-                </span>
+          {/* Brand & Universal Navigation */}
+          <div className="flex items-center gap-3">
+            <a
+              href={`https://${rootDomain}`}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-900 transition flex items-center gap-1 border-r border-slate-200 pr-3 py-1"
+              title="Kembali ke Portal abiyamf.my.id"
+            >
+              <span>← {rootDomain}</span>
+            </a>
+            <Link href="/" className="flex items-center gap-2.5 group">
+              <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shadow-xs transition group-hover:scale-105">
+                <Sparkles className="w-4 h-4 text-white" />
               </div>
-            </div>
-          </Link>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-base font-extrabold tracking-tight text-slate-900">
+                    ATS Resume Studio
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-indigo-50 text-indigo-700 border border-indigo-200">
+                    Gemini AI
+                  </span>
+                </div>
+              </div>
+            </Link>
+          </div>
 
           {/* Links & Primary CTA */}
-          <div className="flex items-center gap-3 sm:gap-6">
-            <nav className="hidden md:flex items-center gap-6 text-xs font-semibold text-slate-600">
+          <div className="flex items-center gap-3 sm:gap-4">
+            <nav className="hidden md:flex items-center gap-5 text-xs font-semibold text-slate-600">
               <a href="#features" className="hover:text-slate-900 transition">
                 Features
               </a>
@@ -57,8 +68,15 @@ export default function LandingPage() {
             </nav>
 
             <Link
+              href="/login"
+              className="text-xs font-semibold text-slate-600 hover:text-slate-900 px-2 py-1.5 transition"
+            >
+              Masuk
+            </Link>
+
+            <Link
               href="/app"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition cursor-pointer min-h-[40px]"
             >
               <span>Launch Studio</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -69,10 +87,6 @@ export default function LandingPage() {
 
       {/* Hero Section */}
       <section className="relative px-4 sm:px-8 pt-16 sm:pt-24 pb-16 max-w-5xl mx-auto text-center">
-        {/* Subtle background decoration */}
-        <div className="absolute inset-0 -z-10 flex items-center justify-center opacity-30 pointer-events-none">
-          <div className="w-[600px] h-[300px] bg-indigo-200/50 rounded-full blur-3xl"></div>
-        </div>
 
         {/* Badge */}
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-semibold mb-6 shadow-2xs">
@@ -483,6 +497,13 @@ export default function LandingPage() {
             Career Builder.
           </p>
           <div className="flex items-center gap-4">
+            <a
+              href={`https://${rootDomain}`}
+              className="text-slate-500 hover:text-slate-800 transition font-medium"
+            >
+              ← {rootDomain}
+            </a>
+            <span>•</span>
             <Link href="/app" className="text-indigo-600 hover:underline font-semibold">
               Open App Workspace
             </Link>

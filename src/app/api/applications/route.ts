@@ -4,21 +4,28 @@ import {
   deleteJobApplication,
   updateJobApplication,
 } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await getCurrentUser();
+    const userId = user?.id || "default";
+
     const body = await req.json();
-    const created = await createJobApplication({
-      companyName: body.companyName || "Unknown Company",
-      roleTitle: body.roleTitle || "Role",
-      jobUrl: body.jobUrl || "",
-      location: body.location || "",
-      status: body.status || "APPLIED",
-      appliedDate: body.appliedDate || new Date().toISOString().slice(0, 10),
-      salaryRange: body.salaryRange || "",
-      notes: body.notes || "",
-      tailoredResumeId: body.tailoredResumeId || null,
-    });
+    const created = await createJobApplication(
+      {
+        companyName: body.companyName || "Unknown Company",
+        roleTitle: body.roleTitle || "Role",
+        jobUrl: body.jobUrl || "",
+        location: body.location || "",
+        status: body.status || "APPLIED",
+        appliedDate: body.appliedDate || new Date().toISOString().slice(0, 10),
+        salaryRange: body.salaryRange || "",
+        notes: body.notes || "",
+        tailoredResumeId: body.tailoredResumeId || null,
+      },
+      userId
+    );
     return NextResponse.json({ application: created });
   } catch (err) {
     console.error("Error creating application:", err);
@@ -34,6 +41,9 @@ export async function POST(req: NextRequest) {
 
 export async function PUT(req: NextRequest) {
   try {
+    const user = await getCurrentUser();
+    const userId = user?.id || "default";
+
     const body = await req.json();
     if (!body.id) {
       return NextResponse.json(
@@ -41,7 +51,7 @@ export async function PUT(req: NextRequest) {
         { status: 400 }
       );
     }
-    const updated = await updateJobApplication(body.id, body);
+    const updated = await updateJobApplication(body.id, body, userId);
     return NextResponse.json({ application: updated });
   } catch (err) {
     console.error("Error updating application:", err);
@@ -57,6 +67,9 @@ export async function PUT(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    const user = await getCurrentUser();
+    const userId = user?.id || "default";
+
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
     if (!id) {
@@ -65,7 +78,7 @@ export async function DELETE(req: NextRequest) {
         { status: 400 }
       );
     }
-    await deleteJobApplication(id);
+    await deleteJobApplication(id, userId);
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("Error deleting application:", err);

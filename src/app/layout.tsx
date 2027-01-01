@@ -5,6 +5,16 @@ export const metadata: Metadata = {
   title: "ATS Resume Studio — AI-Powered Master Career & CV Builder",
   description:
     "Self-hosted Master Career Repository, One-Click Job Description CV Tailoring, Indonesian-to-English Career Translation, ATS Score Checker, and Vector PDF Builder powered by Google Gemini.",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "any" },
+    ],
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
+  manifest: "/manifest.json",
 };
 
 export default function RootLayout({

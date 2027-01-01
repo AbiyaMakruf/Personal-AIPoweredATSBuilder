@@ -10,19 +10,51 @@ import {
   tailorResumeForJob,
   translateAndPolishContent,
   trimResumeToTwoPages,
+  testGeminiApiKey,
 } from "@/lib/gemini";
 import {
   createTailoredResume,
   getMasterProfile,
+  getStoredApiKey,
   updateTailoredResume,
 } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await getCurrentUser();
+    const userId = user?.id || "default";
+
     const body = await req.json();
-    const customApiKey =
+    let customApiKey =
       req.headers.get("x-gemini-api-key") || body.apiKey || undefined;
+
+    if (!customApiKey) {
+      const stored = await getStoredApiKey(userId);
+      if (stored) customApiKey = stored;
+    }
+
     const { action } = body;
+
+    if (action === "test-key") {
+      const keyToTest = customApiKey || body.apiKey;
+      if (!keyToTest) {
+        return NextResponse.json(
+          {
+            error: "Gemini API Key belum dimasukkan.",
+            keyValid: false,
+          },
+          { status: 400 }
+        );
+      }
+      const result = await testGeminiApiKey(
+        keyToTest,
+        body.model || "gemini-3.1-flash-lite"
+      );
+      return NextResponse.json(result, {
+        status: result.keyValid ? 200 : 400,
+      });
+    }
 
     if (action === "polish") {
       const result = await translateAndPolishContent(
@@ -40,7 +72,8 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "tailor") {
-      const masterProfile = body.masterProfile || (await getMasterProfile());
+      const masterProfile =
+        body.masterProfile || (await getMasterProfile(userId));
       let jdText = body.jobDescription || "";
 
       if (!jdText.trim() && body.jobUrl) {
@@ -81,22 +114,25 @@ export async function POST(req: NextRequest) {
         body.title ||
         (finalCompany ? `${finalRole} — ${finalCompany}` : finalRole);
 
-      const createdResume = await createTailoredResume({
-        title,
-        collection:
-          body.collection || tailored.suggestedCollection || "General",
-        targetRole: finalRole,
-        targetCompany: finalCompany,
-        jobUrl: body.jobUrl || "",
-        jobDescription: jdText,
-        templateId: body.templateId || "harvard",
-        fontFamily: body.fontFamily || "Calibri",
-        fontSize: "medium",
-        pageLimit: 1,
-        cvData: tailored.tailoredCvData,
-        atsAnalysis: tailored.atsAnalysis,
-        coverLetter,
-      });
+      const createdResume = await createTailoredResume(
+        {
+          title,
+          collection:
+            body.collection || tailored.suggestedCollection || "General",
+          targetRole: finalRole,
+          targetCompany: finalCompany,
+          jobUrl: body.jobUrl || "",
+          jobDescription: jdText,
+          templateId: body.templateId || "harvard",
+          fontFamily: body.fontFamily || "Calibri",
+          fontSize: "medium",
+          pageLimit: 1,
+          cvData: tailored.tailoredCvData,
+          atsAnalysis: tailored.atsAnalysis,
+          coverLetter,
+        },
+        userId
+      );
 
       return NextResponse.json({
         resume: createdResume,
@@ -110,7 +146,7 @@ export async function POST(req: NextRequest) {
         customApiKey
       );
       if (body.resumeId) {
-        await updateTailoredResume(body.resumeId, { atsAnalysis: analysis });
+        await updateTailoredResume(body.resumeId, { atsAnalysis: analysis }, userId);
       }
       return NextResponse.json({ atsAnalysis: analysis });
     }
@@ -124,7 +160,7 @@ export async function POST(req: NextRequest) {
         customApiKey
       );
       if (body.resumeId) {
-        await updateTailoredResume(body.resumeId, { coverLetter: letter });
+        await updateTailoredResume(body.resumeId, { coverLetter: letter }, userId);
       }
       return NextResponse.json({ coverLetter: letter });
     }
@@ -138,10 +174,14 @@ export async function POST(req: NextRequest) {
       }
       const trimResult = await trimResumeToTwoPages(body.cvData, customApiKey);
       if (body.resumeId) {
-        await updateTailoredResume(body.resumeId, {
-          cvData: trimResult.trimmedCvData,
-          pageLimit: 2,
-        });
+        await updateTailoredResume(
+          body.resumeId,
+          {
+            cvData: trimResult.trimmedCvData,
+            pageLimit: 2,
+          },
+          userId
+        );
       }
       return NextResponse.json(trimResult);
     }
@@ -205,9 +245,13 @@ export async function POST(req: NextRequest) {
         customApiKey
       );
       if (body.resumeId) {
-        await updateTailoredResume(body.resumeId, {
-          cvData: restyleResult.restyledCvData,
-        });
+        await updateTailoredResume(
+          body.resumeId,
+          {
+            cvData: restyleResult.restyledCvData,
+          },
+          userId
+        );
       }
       return NextResponse.json(restyleResult);
     }

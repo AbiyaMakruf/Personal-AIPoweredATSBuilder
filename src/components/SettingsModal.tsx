@@ -6,6 +6,7 @@ import {
   Download,
   Upload,
   ShieldCheck,
+  Activity,
   Check,
   X,
   Eye,
@@ -42,12 +43,68 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const [importSuccess, setImportSuccess] = useState(false);
+  const [isTestingKey, setIsTestingKey] = useState(false);
+  const [testResult, setTestResult] = useState<{
+    success: boolean;
+    message: string;
+    latencyMs?: number;
+  } | null>(null);
 
   React.useEffect(() => {
     setKeyInput(localApiKey);
   }, [localApiKey]);
 
   if (!isOpen) return null;
+
+  const handleTestKey = async () => {
+    const keyToTest = keyInput.trim();
+    if (!keyToTest && !hasServerApiKey) {
+      setTestResult({
+        success: false,
+        message: "Masukkan Gemini API Key terlebih dahulu untuk diuji.",
+      });
+      return;
+    }
+
+    setIsTestingKey(true);
+    setTestResult(null);
+
+    try {
+      const res = await fetch("/api/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "test-key",
+          apiKey: keyToTest || undefined,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setTestResult({
+          success: false,
+          message: data.error || data.message || "Gagal menguji Gemini API Key.",
+          latencyMs: data.latencyMs,
+        });
+      } else {
+        setTestResult({
+          success: true,
+          message: data.message || "Gemini API Key valid dan siap digunakan!",
+          latencyMs: data.latencyMs,
+        });
+      }
+    } catch (err) {
+      setTestResult({
+        success: false,
+        message:
+          err instanceof Error
+            ? err.message
+            : "Terjadi kesalahan saat menghubungi server.",
+      });
+    } finally {
+      setIsTestingKey(false);
+    }
+  };
 
   const handleSaveKey = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,9 +178,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           <p className="text-xs text-slate-500 leading-relaxed">
-            Powers Legacy CV multimodal extraction, Indonesian → English
-            translation, XYZ bullet optimization, and 1-Click JD Tailoring. Get
-            a free key from{" "}
+            Menjalankan ekstraksi multimodal CV lama, penerjemahan Bahasa Indonesia → English,
+            optimasi bullet point formula XYZ, dan 1-Click JD Tailoring.
+            Menggunakan model standar <strong>gemini-3.1-flash-lite</strong> (ultra-cepat, hemat token, dan latensi sub-detik).
+            Dapatkan API key gratis di{" "}
             <a
               href="https://aistudio.google.com/app/apikey"
               target="_blank"
@@ -167,7 +225,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             to encoded browser localStorage)
           </label>
 
-          <div className="flex justify-end pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button
+              type="button"
+              onClick={handleTestKey}
+              disabled={isTestingKey || (!keyInput.trim() && !hasServerApiKey)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+            >
+              {isTestingKey ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" />
+              ) : (
+                <Activity className="w-3.5 h-3.5 text-emerald-600" />
+              )}
+              <span>{isTestingKey ? "Menguji API Key..." : "Uji API Key (Ping)"}</span>
+            </button>
+
             <button
               type="submit"
               disabled={isSaving}
@@ -183,6 +255,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <span>{savedSuccess ? "API Key Saved!" : "Save API Key"}</span>
             </button>
           </div>
+
+          {testResult && (
+            <div
+              className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 transition-all ${
+                testResult.success
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                  : "bg-rose-50 border-rose-200 text-rose-900"
+              }`}
+            >
+              {testResult.success ? (
+                <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              ) : (
+                <X className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              )}
+              <div className="flex-1 leading-relaxed">
+                <div className="font-semibold mb-0.5">
+                  {testResult.success
+                    ? "✓ Hasil Pengujian: Sukses"
+                    : "✕ Hasil Pengujian: Gagal"}
+                  {testResult.latencyMs ? ` (${testResult.latencyMs} ms)` : null}
+                </div>
+                <p className="text-[11px] opacity-90">{testResult.message}</p>
+              </div>
+            </div>
+          )}
         </form>
 
         {/* Full JSON Backup Export / Import */}
